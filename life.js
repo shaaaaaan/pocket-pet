@@ -150,8 +150,8 @@
     s.evolved = true;
   }
 
-  // Energy regained per hour asleep: empty to full takes about 40 minutes.
-  const restRate = s => s.trait === 'dozy' ? 180 : 150;
+  // Energy regained per hour asleep: empty to full takes about 10 minutes.
+  const restRate = s => s.trait === 'dozy' ? 720 : 600;
   const restLeft = s => Math.ceil((100 - s.energy) / restRate(s) * 60);   // minutes
   // Waking early always leaves enough energy to stay up for a while.
   function wake(s) { s.asleep = false; s.energy = Math.max(s.energy, 12); }
