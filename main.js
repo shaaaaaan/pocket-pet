@@ -108,7 +108,9 @@
     else { say('I can feel my tail!'); perform('happy'); setTimeout(() => body('wag:4'), 600); }
   }
   function heard(kind, line) {
-    if (!S?.stage) { if (/^(T:|L$)/.test(line)) warmEgg(6); return; }
+    if (sheet === 'gadgets' && !line.startsWith('X:')) show('gadgets');
+    if (!S) return;
+    if (!S.stage) { if (/^(T:|[ABLK]$)/.test(line)) { touch(); warmEgg(6); } return; }   // steps wait on the micro:bit until it hatches
     if (kind === 'body') {
       const [k, pad] = line.split(':');
       if (k === 'T') {
@@ -317,6 +319,8 @@
   const card = (cmd, art, title, sub, cls = '') => `<button class="card ${cls}" data-do="${cmd}">${art}<b>${title}</b><small>${sub}</small></button>`;
   const row = (cmd, title, sub, label, on) => `<div class="row"><div><b>${title}</b><small>${sub}</small></div><button class="pill ${on ? 'on' : ''}" data-do="${cmd}">${label}</button></div>`;
   const price = (own, n) => own ? 'Owned' : `${n} coins`;
+  const HEARD = { A: 'button A', B: 'button B', L: 'the logo', K: 'a shake', N: 'a loud noise' };
+  const lastHeard = k => links[k].state !== 'on' ? '' : ' <b>' + (!links[k].last ? 'Nothing heard yet.' : 'Last heard: ' + esc(HEARD[links[k].last] || links[k].last.replace(/^S:(\d+)$/, '$1 steps waiting').replace(/^[TR]:/, '')) + ', ' + new Date(links[k].lastAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '</b>';
   const LINKTEXT = { off: 'Connect', joining: 'Joining…', on: 'Connected', away: 'Out of range' };
   let resetArmed = false;
   const SHEETS = {
@@ -330,7 +334,7 @@
       ${S.stage < 3 ? `<h3>Growing towards</h3>${Object.entries(L.FORMS).map(([k, n]) => { const sum = Object.values(S.care).reduce((a, b) => a + b, 0) || 1; return `<div class="bar"><span>${n}</span><i style="--v:${Math.round(S.care[k] / sum * 100)}%"></i></div>`; }).join('')}<p>Walks and catching make a Dasher. Tricks, puzzles and focus make a Thinker. Cuddles make a Snuggler.</p>` : ''}`],
     shop: () => ['Shop', `<h3>Hats</h3><div class="grid">${Object.entries(L.HATS).map(([id, h]) => card('hat ' + id, id === 'none' ? '' : pic('hat', id), h.name, S.hat === id ? 'Wearing' : price(S.hats.includes(id), h.price), S.hat === id ? 'on' : '')).join('')}</div><h3>Rooms</h3><div class="grid two">${Object.entries(L.ROOMS).map(([id, h]) => card('room ' + id, pic('room', id), h.name, S.room === id ? 'Here now' : price(S.rooms.includes(id), h.price), S.room === id ? 'on' : '')).join('')}</div>`],
     album: () => ['Album', `<h3>Badges</h3><ul class="badges">${Object.entries(L.BADGES).map(([id, [n, how]]) => `<li class="${S.badges[id] ? 'got' : ''}">${icon('i-star')}<div><b>${n}</b><small>${how}</small></div></li>`).join('')}</ul><h3>Found on walks</h3><p>${S.finds.length ? S.finds.map(esc).join(', ') : 'Nothing yet. Every 1,000 steps with the pocket pet turns up a treasure.'}</p><h3>Diary</h3><ul class="diary">${S.diary.map(d => `<li><time>${new Date(d.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</time>${esc(d.text)}</li>`).join('')}</ul>`],
-    gadgets: () => ['Gadgets', `${navigator.bluetooth ? '' : '<p class="warn">This browser has no Bluetooth. On iPhone, open the pet in the free Bluefy app to connect gadgets. Everything else works here.</p>'}<div class="rows">${row('link body', 'Body (ESP32)', 'Touch pads for head, back, belly and paw, and a wagging tail', LINKTEXT[links.body.state], links.body.state === 'on')}${row('link pocket', 'Pocket pet (micro:bit)', 'Take it on walks. Steps become coins when you return. A treat, B ball.', LINKTEXT[links.pocket.state], links.pocket.state === 'on')}</div>`],
+    gadgets: () => ['Gadgets', `${navigator.bluetooth ? '' : '<p class="warn">This browser has no Bluetooth. On iPhone, open the pet in the free Bluefy app to connect gadgets. Everything else works here.</p>'}<div class="rows">${row('link body', 'Body (ESP32)', 'Touch pads for head, back, belly and paw, and a wagging tail.' + lastHeard('body'), LINKTEXT[links.body.state], links.body.state === 'on')}${row('link pocket', 'Pocket pet (micro:bit)', 'Take it on walks. Steps become coins when you return. A treat, B ball.' + lastHeard('pocket'), LINKTEXT[links.pocket.state], links.pocket.state === 'on')}</div>`],
     senses: () => ['Senses', `<p>Sound and pictures are used on this phone only. Nothing is saved or sent.</p><div class="rows">${row('ears', 'Ears', 'Talk and hear it said back in a silly voice. Loud noises startle.', Senses.ears ? 'On' : 'Off', Senses.ears)}${row('eyes', 'Eyes', 'Watches you move, and greets you when you come back to the desk.', Senses.eyes ? 'On' : 'Off', Senses.eyes)}${row('balance', 'Balance', 'Feels tilting and shaking. Also steers Star catch.', 'Allow')}${row('sound', 'Sounds', 'Chirps, purrs and songs', S.sound ? 'On' : 'Off', S.sound)}</div>`],
     save: () => ['Settings', `<label for="rename">Name</label><div class="field"><input id="rename" maxlength="14" value="${esc(S.name)}" autocomplete="off"><button class="pill" data-do="rename">Save</button></div><h3>Move to another phone or browser</h3><p>Copy this code, then paste it into the other one and choose Load.</p><label for="code">Pet code</label><textarea id="code" rows="4" spellcheck="false" autocomplete="off">${pack()}</textarea><div class="pills"><button class="pill" data-do="copy">Copy</button><button class="pill" data-do="load">Load</button></div><h3>Start again</h3><p>This says goodbye to ${esc(S.name)} for good.</p><button class="pill danger" data-do="reset">${resetArmed ? 'Tap again to say goodbye' : 'New egg'}</button>`],
   };

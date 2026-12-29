@@ -8,8 +8,8 @@
   const NAMES = { body: ['PetBody'], pocket: ['BBC micro:bit', 'uBit'] };
 
   function makeLink(kind, onLine, onState) {
-    let device = null, write = null, timer = 0, wanted = false, queue = Promise.resolve(), buf = '';
-    const L = { state: 'off' };
+    let device = null, write = null, timer = 0, wanted = false, queue = Promise.resolve(), buf = '', current = null, stopHearing = null;
+    const L = { state: 'off', last: '', lastAt: 0 };
     const set = v => { L.state = v; onState(kind, v); };
 
     async function open() {
@@ -19,13 +19,26 @@
       const listen = pair.find(c => c.properties.notify || c.properties.indicate);
       write = pair.find(c => c !== listen);
       buf = '';
+      current = listen;
       const dec = new TextDecoder();
-      listen.oncharacteristicvaluechanged = e => {
-        buf += dec.decode(e.target.value);
+      // iPhone Bluetooth browsers differ in which style of listener they
+      // support, so use both and ignore an event already seen.
+      let seen = null;
+      const hear = e => {
+        if (e === seen || listen !== current) return;
+        seen = e;
+        const value = e?.target?.value || listen.value;
+        if (!value) return;
+        buf += dec.decode(value);
         const lines = buf.split(/\r?\n/);
         buf = lines.pop().slice(-64);
-        for (const l of lines) if (l.trim()) onLine(kind, l.trim());
+        for (const l of lines) if (l.trim()) { L.last = l.trim(); L.lastAt = Date.now(); onLine(kind, l.trim()); }
       };
+      if (stopHearing) stopHearing();
+      listen.oncharacteristicvaluechanged = hear;
+      listen.addEventListener?.('characteristicvaluechanged', hear);
+      stopHearing = () => listen.removeEventListener?.('characteristicvaluechanged', hear);
+      L.last = ''; L.lastAt = 0;
       await listen.startNotifications();
       set('on');
     }
