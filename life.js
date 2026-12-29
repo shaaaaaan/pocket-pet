@@ -150,6 +150,12 @@
     s.evolved = true;
   }
 
+  // Energy regained per hour asleep: empty to full takes about 40 minutes.
+  const restRate = s => s.trait === 'dozy' ? 180 : 150;
+  const restLeft = s => Math.ceil((100 - s.energy) / restRate(s) * 60);   // minutes
+  // Waking early always leaves enough energy to stay up for a while.
+  function wake(s) { s.asleep = false; s.energy = Math.max(s.energy, 12); }
+
   // Move time forward. `away` is gentler and never lets a need hit the floor,
   // so a weekend off means a grumpy pet and not a disaster.
   function live(s, ms, now = Date.now(), away = false) {
@@ -164,7 +170,7 @@
       const k = away ? 0.45 : 1, low = away ? 18 : 0;
       const drop = (key, rate) => { if (s[key] > low) s[key] = Math.max(low, s[key] - rate * h * k); };
       drop('food', (s.trait === 'greedy' ? 11 : 9) * (s.asleep ? 0.4 : 1));
-      if (s.asleep) s.energy = clamp(s.energy + (s.trait === 'dozy' ? 22 : 17) * h);
+      if (s.asleep) s.energy = clamp(s.energy + restRate(s) * h);
       else {
         drop('fun', s.trait === 'cheeky' ? 13 : 10);
         drop('energy', s.trait === 'dozy' ? 9 : 7);
@@ -346,7 +352,7 @@
   }
 
   const Life = { HOUR, FOODS, HATS, ROOMS, TRICKS, COATS, TRAITS, FORMS, BADGES, clamp, pick,
-    newPet, revive, note, level, live, mood, warm, feed, pet, wash, tidy, medicine, trick,
+    newPet, revive, note, level, live, wake, restLeft, mood, warm, feed, pet, wash, tidy, medicine, trick,
     played, walked, focused, visit, buy };
   root.Life = Life;
   if (typeof module !== 'undefined') module.exports = Life;

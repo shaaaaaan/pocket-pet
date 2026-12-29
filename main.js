@@ -77,7 +77,7 @@
     if (Math.random() < .35) say(L.pick(['Hi!', 'Boop!', 'Hey!', 'What’s that?', `I’m ${S.name}!`]));
   }
   function fright(who) {
-    if (S.asleep) { S.asleep = false; say('Huh? What?'); } else if (S.trait === 'brave') return say('Was that you?');
+    if (S.asleep) { L.wake(S); say('Huh? What?'); } else if (S.trait === 'brave') return say('Was that you?');
     else if (who === 'shake') { perform('dizzy'); say('Whoa, dizzy…'); Senses.play('sad'); return; }
     else say('Eek!');
     perform('gasp'); Senses.play('gasp');
@@ -88,7 +88,8 @@
     perform('jump', { ball: true }); Senses.play('pop'); say(L.pick(['Got it!', 'Again!', 'Mine!'])); after();
   }
   function bed() {
-    S.asleep = !S.asleep; mode = null; foam = 0; act = null;
+    if (S.asleep) L.wake(S); else S.asleep = true;
+    mode = null; foam = 0; act = null;
     say(S.asleep ? 'Night night…' : 'Good morning!'); Senses.play(S.asleep ? 'snore' : 'happy'); after();
   }
   function washing(on) {
@@ -304,7 +305,7 @@
   $('needs').innerHTML = NEEDS.map(([k, n, i]) => `<li id="n-${k}" role="img" aria-label="${n}">${icon(i)}</li>`).join('');
   function hud() {
     $('name').textContent = S.name;
-    $('level').textContent = S.stage ? `Friendship ${L.level(S)}` : 'An egg';
+    $('level').textContent = !S.stage ? 'An egg' : S.asleep ? (S.energy < 100 ? `Rested in ${L.restLeft(S)} min` : 'Fast asleep') : `Friendship ${L.level(S)}`;
     $('coins').textContent = S.coins;
     for (const [k, n] of NEEDS) { const el = $('n-' + k), v = Math.round(S[k]); el.style.setProperty('--v', v + '%'); el.classList.toggle('low', v < 25); el.setAttribute('aria-label', `${n} ${v} out of 100`); }
     const d = new Date();
